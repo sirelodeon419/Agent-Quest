@@ -87,14 +87,6 @@ export default function App() {
     eventBridge.emit('selection:changed', selectedAgentId);
   }, [selectedAgentId]);
 
-  useEffect(() => {
-    if (connected) {
-      eventBridge.emit('ws:connected');
-    } else {
-      eventBridge.emit('ws:disconnected');
-    }
-  }, [connected]);
-
   return (
     <div className="app-container">
       <PhaserGame />

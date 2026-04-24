@@ -35,6 +35,7 @@ const COMPLETED_THRESHOLD_MS = 30 * 60_000; // 30 minutes idle → completed
 const STALE_THRESHOLD_MS = 2 * 60 * 60_000; // 2 hours completed → remove (keep min 5)
 const SESSION_MAX_AGE_MS = 3 * 60 * 60_000; // skip JSONL files older than 3h on startup
 const MIN_VISIBLE_AGENTS = 5;               // always keep at least 5 agents visible
+const MAX_PROMPT_LOG_LENGTH = 500;          // chars shown in the Activity Feed for user prompts
 // Subagents have no pidfile, so we lean on the `busy` flag (set by JSONL tool
 // events, cleared by turn-end) to decide between "still working" and "finished".
 // Busy subagents stay active up to the crash timeout; non-busy ones get a
@@ -144,8 +145,8 @@ const watcher = new FileWatcher({
         event.isResumeHint !== true &&
         !event.sessionId.startsWith('agent-')
       ) {
-        const detail = event.currentTask.length > 500
-          ? `${event.currentTask.slice(0, 500)}…`
+        const detail = event.currentTask.length > MAX_PROMPT_LOG_LENGTH
+          ? `${event.currentTask.slice(0, MAX_PROMPT_LOG_LENGTH)}…`
           : event.currentTask;
         wsServer.broadcastActivityLog(event.sessionId, 'Prompt', detail, event.timestamp);
       }

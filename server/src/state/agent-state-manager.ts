@@ -15,9 +15,7 @@ function looksLikeSessionPrefix(name: string): boolean {
 
 function isSubagentId(sessionId: string): boolean {
   return sessionId.startsWith('agent-');
-}
-
-/**
+}/**
  * Subagent filenames look like `agent-<descriptor?>-<16+ hex>`. We use the
  * descriptor when present, otherwise a short hex prefix — the parent session's
  * slug must NOT be used (it's propagated verbatim into subagent JSONL lines).
@@ -74,9 +72,6 @@ export interface AgentStateManagerOptions {
   livenessOracle?: SessionLivenessOracle;
 }
 
-function isSubagentSessionId(sessionId: string): boolean {
-  return sessionId.startsWith('agent-');
-}
 
 export class AgentStateManager {
   private agents = new Map<string, AgentState>();
@@ -164,7 +159,7 @@ export class AgentStateManager {
     if (
       this.livenessOracle !== undefined &&
       this.livenessOracle.hasAnyLive() &&
-      !isSubagentSessionId(agent.id) &&
+      !isSubagentId(agent.id) &&
       !this.livenessOracle.isLive(agent.id)
     ) {
       agent.status = 'completed';
@@ -181,7 +176,7 @@ export class AgentStateManager {
 
     const age = Date.now() - agent.lastEvent;
 
-    if (isSubagentSessionId(agent.id)) {
+    if (isSubagentId(agent.id)) {
       // Busy subagents are mid-tool: a single long Edit / MCP call / Opus turn
       // can take many minutes without writing new JSONL lines. Keep them active
       // until the crash timeout, otherwise they flicker completed→active when
@@ -276,7 +271,7 @@ export class AgentStateManager {
 
     for (const agent of this.agents.values()) {
       if (agent.status !== 'active') continue;
-      if (isSubagentSessionId(agent.id)) {
+      if (isSubagentId(agent.id)) {
         // Subagent mid-work: stays active until the crash timeout
         // (checkCompletedAgents handles that path). No idle transition.
         if (agent.busy === true) continue;
@@ -305,7 +300,7 @@ export class AgentStateManager {
     const completed: string[] = [];
 
     for (const agent of this.agents.values()) {
-      if (isSubagentSessionId(agent.id)) {
+      if (isSubagentId(agent.id)) {
         // Crash path: busy subagent silent past the crash timeout is presumed dead.
         if (
           agent.status === 'active' &&
