@@ -80,12 +80,18 @@ export function useAgentState(): AgentStateHook {
     };
 
     ws.onmessage = (e) => {
+      let parsed: unknown;
       try {
-        const event = JSON.parse(e.data as string) as WsEvent;
-        handleEvent(event);
+        parsed = JSON.parse(e.data as string);
       } catch (err) {
         console.error('[WS] failed to parse message:', err);
+        return;
       }
+      if (typeof parsed !== 'object' || parsed === null || typeof (parsed as { type?: unknown }).type !== 'string') {
+        console.error('[WS] ignoring message with missing/invalid `type`:', parsed);
+        return;
+      }
+      handleEvent(parsed as WsEvent);
     };
 
     ws.onclose = () => {

@@ -3,6 +3,15 @@ import type { WsEvent, AgentState } from '../types';
 
 export type WsClient = ServerWebSocket<{ id: string }>;
 
+/** Upper bound on activity-feed `detail` strings — multi-line HEREDOC bash
+ * commands and deep nested file paths would otherwise stream unbounded
+ * payloads over the socket and bloat the client's 200-entry ring buffer. */
+const MAX_ACTIVITY_DETAIL_LENGTH = 256;
+
+function truncate(s: string, max: number): string {
+  return s.length > max ? `${s.slice(0, max)}…` : s;
+}
+
 export class WebSocketServer {
   private clients = new Set<WsClient>();
 
@@ -39,7 +48,13 @@ export class WebSocketServer {
   }
 
   broadcastActivityLog(agentId: string, action: string, detail: string, timestamp: number): void {
-    this.broadcast({ type: 'activity:log', agentId, action, detail, timestamp });
+    this.broadcast({
+      type: 'activity:log',
+      agentId,
+      action,
+      detail: truncate(detail, MAX_ACTIVITY_DETAIL_LENGTH),
+      timestamp,
+    });
   }
 
   get clientCount(): number {
@@ -47,7 +62,16 @@ export class WebSocketServer {
   }
 
   private broadcast(event: WsEvent): void {
-    const data = JSON.stringify(event);
+    let data: string;
+    try {
+      data = JSON.stringify(event);
+    } catch (err) {
+      // Circular references, BigInt, or a throwing toJSON() getter would land
+      // here — dropping the whole broadcast is better than spraying a corrupt
+      // partial frame to half the clients.
+      console.error(`[WS] failed to serialize ${event.type} event, dropping:`, err);
+      return;
+    }
     const dead: WsClient[] = [];
     for (const client of this.clients) {
       try {
