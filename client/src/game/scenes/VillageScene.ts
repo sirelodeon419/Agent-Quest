@@ -35,9 +35,9 @@ const GRID_SPACING_Y = 35;
 export class VillageScene extends Phaser.Scene {
   private buildings: Building[] = [];
   private heroes = new Map<string, HeroSprite>();
-  private onAgentsUpdated: ((agents: unknown) => void) | null = null;
-  private onCameraFollow: ((agentId: unknown) => void) | null = null;
-  private onSelectionChanged: ((agentId: unknown) => void) | null = null;
+  private onAgentsUpdated: ((agents: AgentState[]) => void) | null = null;
+  private onCameraFollow: ((agentId: string) => void) | null = null;
+  private onSelectionChanged: ((agentId: string | null) => void) | null = null;
   private onBackgroundPointerDown: ((pointer: Phaser.Input.Pointer, hits: Phaser.GameObjects.GameObject[]) => void) | null = null;
 
   /** Tracks which hero IDs are at each building, in arrival order. */
@@ -54,8 +54,8 @@ export class VillageScene extends Phaser.Scene {
   private rainSplashZone: Phaser.Geom.Rectangle | null = null;
   private rainDarkenOverlay: Phaser.GameObjects.Graphics | null = null;
   private lightningTimer: Phaser.Time.TimerEvent | null = null;
-  private onNightToggle: ((on: unknown) => void) | null = null;
-  private onRainToggle: ((on: unknown) => void) | null = null;
+  private onNightToggle: ((enabled: boolean) => void) | null = null;
+  private onRainToggle: ((enabled: boolean) => void) | null = null;
 
   /** Decorative NPCs placed via the map editor. */
   private editorNpcs: NpcSprite[] = [];
@@ -188,9 +188,9 @@ export class VillageScene extends Phaser.Scene {
     this.nightOverlay.setDepth(5000);
     this.nightOverlay.setVisible(false);
 
-    this.onNightToggle = (on: unknown) => {
+    this.onNightToggle = (enabled: boolean) => {
       try { if (!this.sys.isActive()) return; } catch { return; }
-      this.nightOverlay?.setVisible(on as boolean);
+      this.nightOverlay?.setVisible(enabled);
     };
     eventBridge.on('effect:night:toggle', this.onNightToggle);
 
@@ -289,9 +289,9 @@ export class VillageScene extends Phaser.Scene {
       }
     });
 
-    this.onRainToggle = (on: unknown) => {
+    this.onRainToggle = (enabled: boolean) => {
       try { if (!this.sys.isActive()) return; } catch { return; }
-      if (on as boolean) {
+      if (enabled) {
         this.rainEmitter?.start();
         this.rainSplashEmitter?.start();
         this.rainDarkenOverlay?.setVisible(true);
@@ -307,16 +307,15 @@ export class VillageScene extends Phaser.Scene {
     eventBridge.on('effect:rain:toggle', this.onRainToggle);
 
     // Listen for agent updates from React
-    this.onAgentsUpdated = (agents: unknown) => {
+    this.onAgentsUpdated = (agents: AgentState[]) => {
       try { if (!this.sys.isActive()) return; } catch { return; }
-      this.handleAgentUpdate(agents as AgentState[]);
+      this.handleAgentUpdate(agents);
     };
     eventBridge.on('agents:updated', this.onAgentsUpdated);
 
     // Pan the camera to a hero when the Activity Feed requests it
     // (user clicks an agent sprite in the feed).
-    this.onCameraFollow = (agentId: unknown) => {
-      if (typeof agentId !== 'string') return;
+    this.onCameraFollow = (agentId: string) => {
       try { if (!this.sys.isActive()) return; } catch { return; }
       const hero = this.heroes.get(agentId);
       if (hero === undefined) return;
@@ -325,10 +324,9 @@ export class VillageScene extends Phaser.Scene {
     eventBridge.on('camera:follow', this.onCameraFollow);
 
     // Apply outline/tint to the selected hero whenever selection changes.
-    this.onSelectionChanged = (agentId: unknown) => {
-      const selectedId = typeof agentId === 'string' ? agentId : null;
+    this.onSelectionChanged = (agentId: string | null) => {
       for (const [id, hero] of this.heroes) {
-        hero.setSelected(id === selectedId);
+        hero.setSelected(id === agentId);
       }
     };
     eventBridge.on('selection:changed', this.onSelectionChanged);

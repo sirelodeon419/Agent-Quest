@@ -1,5 +1,7 @@
 import type { AgentActivity, JsonlLine, JsonlToolUse, ToolCall } from '../types';
 
+const MAX_LAST_MESSAGE_LENGTH = 300;
+
 const TOOL_ACTIVITY_MAP: Record<string, AgentActivity> = {
   Read: 'reading',
   Grep: 'reading',
@@ -224,7 +226,7 @@ export function parseJsonlLine(raw: string): ParsedEvent | null {
     file,
     command,
     cwd: asst.cwd,
-    lastMessage: lastMessage !== undefined ? lastMessage.slice(0, 300) : undefined,
+    lastMessage: lastMessage !== undefined ? lastMessage.slice(0, MAX_LAST_MESSAGE_LENGTH) : undefined,
     kind: 'tool',
     isTurnEnd,
   };

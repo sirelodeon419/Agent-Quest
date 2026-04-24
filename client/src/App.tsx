@@ -28,10 +28,11 @@ export default function App() {
     ? agents.find((a) => a.id === selectedAgentId) ?? null
     : null;
 
-  // When selecting agent, clear building
+  // When selecting agent, clear building and pan the camera to the hero.
   const handleSelectAgent = useCallback((id: string | null) => {
     selectAgent(id);
     setSelectedBuildingId(null);
+    if (id !== null) eventBridge.emit('camera:follow', id);
   }, [selectAgent]);
 
   // When selecting building, clear agent
@@ -42,26 +43,17 @@ export default function App() {
 
   // Listen for building clicks from Phaser
   useEffect(() => {
-    const onBuildingClicked = (id: unknown) => {
-      handleSelectBuilding(id as string);
-    };
+    const onBuildingClicked = (id: string) => handleSelectBuilding(id);
     eventBridge.on('building:clicked', onBuildingClicked);
-    return () => {
-      eventBridge.off('building:clicked', onBuildingClicked);
-    };
+    return () => eventBridge.off('building:clicked', onBuildingClicked);
   }, [handleSelectBuilding]);
 
   // Listen for hero clicks from Phaser. String = select that agent;
   // null = user clicked the map background with no hero hit → deselect.
   useEffect(() => {
-    const onHeroClicked = (id: unknown) => {
-      if (id === null) handleSelectAgent(null);
-      else if (typeof id === 'string') handleSelectAgent(id);
-    };
+    const onHeroClicked = (id: string | null) => handleSelectAgent(id);
     eventBridge.on('hero:clicked', onHeroClicked);
-    return () => {
-      eventBridge.off('hero:clicked', onHeroClicked);
-    };
+    return () => eventBridge.off('hero:clicked', onHeroClicked);
   }, [handleSelectAgent]);
 
   // Hide the HTML overlays (TopBar, PartyBar, etc.) while the BootScene is up.

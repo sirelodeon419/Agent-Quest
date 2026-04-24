@@ -18,7 +18,12 @@ export class WebSocketServer {
 
   sendSnapshot(ws: WsClient, agents: AgentState[], configDirs: readonly string[]): void {
     const event: WsEvent = { type: 'snapshot', agents, configDirs: [...configDirs] };
-    ws.send(JSON.stringify(event));
+    try {
+      ws.send(JSON.stringify(event));
+    } catch (err) {
+      console.error('[WS] failed to send snapshot, evicting client:', err);
+      this.clients.delete(ws);
+    }
   }
 
   broadcastAgentUpdate(agent: AgentState): void {
@@ -43,8 +48,17 @@ export class WebSocketServer {
 
   private broadcast(event: WsEvent): void {
     const data = JSON.stringify(event);
+    const dead: WsClient[] = [];
     for (const client of this.clients) {
-      client.send(data);
+      try {
+        client.send(data);
+      } catch (err) {
+        console.error('[WS] send failed, evicting client:', err);
+        dead.push(client);
+      }
+    }
+    for (const client of dead) {
+      this.clients.delete(client);
     }
   }
 }

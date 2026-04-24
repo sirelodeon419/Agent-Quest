@@ -3,7 +3,8 @@ import type { AgentState, WsEvent, ActivityLogEntry } from '../types/agent';
 import { eventBridge } from '../game/EventBridge';
 import { WS_URL } from '../config';
 
-const RECONNECT_DELAY_MS = 3000;
+const RECONNECT_BASE_MS = 1000;
+const RECONNECT_MAX_MS = 30_000;
 const MAX_LOG_ENTRIES = 200;
 
 export interface AgentStateHook {
@@ -23,6 +24,7 @@ export function useAgentState(): AgentStateHook {
   const [configDirs, setConfigDirs] = useState<string[] | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
   const reconnectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const retryCount = useRef(0);
 
   const handleEvent = useCallback((event: WsEvent) => {
     switch (event.type) {
@@ -71,6 +73,7 @@ export function useAgentState(): AgentStateHook {
     wsRef.current = ws;
 
     ws.onopen = () => {
+      retryCount.current = 0;
       setConnected(true);
       eventBridge.emit('ws:connected');
       console.log('[WS] connected to', WS_URL);
@@ -88,8 +91,10 @@ export function useAgentState(): AgentStateHook {
     ws.onclose = () => {
       setConnected(false);
       eventBridge.emit('ws:disconnected');
-      console.log('[WS] disconnected, reconnecting in', RECONNECT_DELAY_MS, 'ms');
-      reconnectTimer.current = setTimeout(connect, RECONNECT_DELAY_MS);
+      const delay = Math.min(RECONNECT_BASE_MS * 2 ** retryCount.current, RECONNECT_MAX_MS);
+      retryCount.current += 1;
+      console.log('[WS] disconnected, reconnecting in', delay, 'ms');
+      reconnectTimer.current = setTimeout(connect, delay);
     };
 
     ws.onerror = (err) => {
